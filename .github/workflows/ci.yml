@@ -1,0 +1,35 @@
+name: ci
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -r requirements.txt
+      - run: ruff check .
+      - run: python -m pytest -q
+      # Evaluate the committed candidate episodes against the released policy's.
+      - name: Regression gate
+        run: |
+          candidate=$(cat data/candidate.txt)
+          python -m src.eval --data "data/episodes/$candidate.parquet" --baseline data/episodes/obstacle-avoider-1.parquet
+      - name: The gate rejects a policy known to be worse
+        run: |
+          if python -m src.eval --data data/episodes/log-step-on-1.parquet --baseline data/episodes/obstacle-avoider-1.parquet; then
+            echo "The gate passed a known regression"; exit 1
+          fi
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t robot-policy-eval .
+      - name: Smoke-test the container with the stand-in policy
+        run: |
+          docker run -d --name api -p 8000:8000 robot-policy-eval
+          for i in $(seq 30); do curl -fs localhost:8000/health && exit 0; sleep 2; done
+          docker logs api; exit 1

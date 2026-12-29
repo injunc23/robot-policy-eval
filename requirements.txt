@@ -1,0 +1,9 @@
+-r requirements-serve.txt
+torch==2.11.0
+pandas==3.1.2
+pyarrow==27.0.0
+tabulate==0.10.0
+matplotlib==3.11.2
+httpx==0.29.0
+pytest==9.2.0
+ruff==0.17.8

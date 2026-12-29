@@ -1,0 +1,57 @@
+{
+  "service": {
+    "status": "ok",
+    "policy": "obstacle-avoider",
+    "version": "dea80c9cc781",
+    "device": "cuda",
+    "obs_dim": 685,
+    "action_dim": 66
+  },
+  "real_observations": true,
+  "results": [
+    {
+      "batch": 1,
+      "clients": 1,
+      "requests": 258,
+      "p50_ms": 45.44152598828077,
+      "p95_ms": 54.894714150577784,
+      "p99_ms": 59.21892538666725,
+      "requests_per_s": 21.47490709249102,
+      "observations_per_s": 21.47490709249102,
+      "share_within_33ms": 0.0
+    },
+    {
+      "batch": 8,
+      "clients": 1,
+      "requests": 156,
+      "p50_ms": 77.24185427650809,
+      "p95_ms": 79.39288322813809,
+      "p99_ms": 91.00806536152956,
+      "requests_per_s": 12.950891404790326,
+      "observations_per_s": 103.60713123832261,
+      "share_within_33ms": 0.0
+    },
+    {
+      "batch": 32,
+      "clients": 1,
+      "requests": 85,
+      "p50_ms": 142.62982923537493,
+      "p95_ms": 146.68757691979408,
+      "p99_ms": 150.5373414605856,
+      "requests_per_s": 7.0535685740766665,
+      "observations_per_s": 225.71419437045333,
+      "share_within_33ms": 0.0
+    },
+    {
+      "batch": 1,
+      "clients": 4,
+      "requests": 156,
+      "p50_ms": 306.9281429052353,
+      "p95_ms": 347.7629395201802,
+      "p99_ms": 356.1374818906187,
+      "requests_per_s": 12.933420247593252,
+      "observations_per_s": 12.933420247593252,
+      "share_within_33ms": 0.0
+    }
+  ]
+}

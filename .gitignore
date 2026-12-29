@@ -1,0 +1,11 @@
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+# Policy weights derive from NVIDIA's GPC prior; keep them out of git.
+artifacts/
+# Step data is large. Episode tables in data/episodes are committed.
+data/steps/
+runs/
+# Private application notes.
+WHY.md
