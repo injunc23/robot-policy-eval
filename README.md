@@ -55,14 +55,30 @@ Measured from an HTTP client on the same machine, using observations recorded in
 
 | Device | Batch | Clients | p50 ms | p95 ms | p99 ms | Requests/s | Actions/s |
 |---|---|---|---|---|---|---|---|
-| Quadro RTX 8000 | 1 | 1 | 45 | 55 | 59 | 21.5 | 21.5 |
-| Quadro RTX 8000 | 8 | 1 | 77 | 79 | 91 | 13.0 | 104 |
-| Quadro RTX 8000 | 32 | 1 | 143 | 147 | – | 7.1 | 226 |
-| Quadro RTX 8000 | 1 | 4 | 307 | 348 | 356 | 12.9 | 12.9 |
+| Quadro RTX 8000 | 1 | 1 | 22 | 24 | 25 | 44.4 | 44.4 |
+| Quadro RTX 8000 | 8 | 1 | 62 | 66 | 74 | 16.2 | 129 |
+| Quadro RTX 8000 | 32 | 1 | 128 | 137 | – | 7.8 | 249 |
+| Quadro RTX 8000 | 1 | 4 | 72 | 72 | 73 | 55.3 | 55.3 |
 
 A dash marks a percentile with too few requests behind it. Raw numbers are in [reports/](reports/).
 
-**The service is not fast enough for live control.** The policy runs at 30 Hz, which allows 33 ms per step, and no configuration meets that. It suits offline evaluation and batched simulation clients. At batch 1 the model takes 44 of the 45 ms, so speeding up HTTP would not help.
+**On the GPU, one client gets every action within the control budget.** The policy runs at 30 Hz, which allows 33 ms per step. All 445 requests met it. This covers the request only, on the same machine: it leaves out a real network, sensing and actuation, and the service has not been tested in a closed control loop. Four clients at once and larger batches do not meet it.
+
+### How single-request latency was halved
+
+The first version took 45 ms at the median and never met the budget. Profiling one action showed about 2,800 small GPU operations, with over 70% of GPU time spent multiplying by weight matrices.
+
+| Version | p50 ms | p95 ms |
+|---|---|---|
+| First version | 45 | 56 |
+| + CUDA graph | 37 | 39 |
+| + shared weights read once, token lookup | 22 | 24 |
+
+- **CUDA graph.** The GPU work for one observation is recorded once and replayed with a single launch, so the CPU no longer issues each operation. Graphs have fixed input sizes, so larger batches run without one. Replayed actions are bit-identical to normal execution.
+- **Shared weights read once.** Each token needs the fine-tuned network and its frozen reference, which have the same base weights and different adapters. They now run as one batch of two.
+- **Token lookup.** The original model embeds a token by multiplying a one-hot vector by a 60M-weight matrix. Selecting the column gives the same result.
+
+The weights stay in 32-bit floats, and the policy is unchanged apart from rounding (see [Design decisions](#design-decisions)).
 
 ## Architecture
 
@@ -80,7 +96,7 @@ Isaac Lab + checkpoint ─ isaac/collect_rollouts.py ─ src/ingest.py ─ Parqu
 - **A gate per terrain.** An average can hide a regression on one terrain. The gate fails when the drop exceeds 5 points and its 95% interval excludes zero. It reports `UNSURE` when there are too few attempts to rule out such a drop.
 - **CI evaluates committed attempts.** GitHub's runners cannot run Isaac Lab, so a candidate's episode table is collected on a GPU machine and committed. CI also checks that the gate rejects `log-step-on`.
 - **Reproducible sampling.** The policy samples 8 tokens per action. Random noise is an input to the exported model, so the same observation and seed give the same action on a given device.
-- **Exported outputs are checked against the original.** The first export changed about half of all actions on CPU, because PyTorch's fused transformer kernel uses a different GELU formula on CPU and CUDA. The export now fixes the CUDA formula. The remaining mismatches are 4 of 256 actions on CPU and 5 of 256 on CUDA, where rounding changes a sampled token.
+- **Exported outputs are checked against the original.** The first export changed about half of all actions on CPU, because PyTorch's fused transformer kernel uses a different GELU formula on CPU and CUDA. The export now fixes the CUDA formula. The remaining mismatches are 5 of 256 actions on CPU and 6 of 256 on CUDA, where rounding changes a sampled token.
 
 ## Quickstart
 

@@ -24,3 +24,13 @@ def test_same_seed_gives_same_action():
     rows = torch.load(FOLDER / "samples.pt")["obs"][:2].tolist()
     assert policy.act(rows, seed=3) == policy.act(rows, seed=3)
     assert policy.act(rows, seed=3) != policy.act(rows, seed=4)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="no GPU")
+def test_cuda_graph_matches_normal_execution():
+    policy = load_policy(str(FOLDER), "cuda")
+    samples = torch.load(FOLDER / "samples.pt", map_location="cuda")
+    with torch.inference_mode(), torch.jit.optimized_execution(False):
+        for i in range(32):
+            obs, noise = samples["obs"][i:i + 1], samples["noise"][i:i + 1]
+            assert torch.equal(policy.module(obs, noise), policy.module.module(obs, noise))

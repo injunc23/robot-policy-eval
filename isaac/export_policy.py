@@ -79,7 +79,8 @@ def make_module(actor, keys, widths, cached):
     import torch
 
     if cached:
-        from controllers.cached_attention import CachedPrior
+        from paired_prior import PairedPrior
+        paired = PairedPrior(actor.prior_with_peft.base_prior, actor.prior_with_peft.reference_prior)
 
     levels = actor.latent_tokenization.num_fsq_levels
     scalars_per_token = actor.latent_tokenization.fsq_scalars_per_prior_token
@@ -98,13 +99,11 @@ def make_module(actor, keys, widths, cached):
             ctx, ref_ctx = wrapped._context_embedding(inputs), wrapped._context_embedding(inputs, prior=ref)
             kw, ref_kw = wrapped._task_transformer_kwargs(inputs), wrapped._reference_task_transformer_kwargs(inputs)
             if cached:
-                fast, ref_fast = CachedPrior(prior), CachedPrior(ref)
-                state, ref_state = fast.begin(ctx, kw["task_c"]), ref_fast.begin(ref_ctx, ref_kw["task_c"])
+                state = paired.begin(ctx, kw["task_c"], ref_ctx, ref_kw["task_c"])
             token = tokens = None
             for i in range(prior.num_tokens):
                 if cached:
-                    logits = fast.next_logits(ctx, token, i, state)
-                    ref_logits = ref_fast.next_logits(ref_ctx, token, i, ref_state)
+                    logits, ref_logits = paired.next_logits(token, i, state)
                 else:
                     logits = prior.next_logits_from_context(ctx, tokens, transformer_kwargs=kw)
                     ref_logits = ref.next_logits_from_context(ref_ctx, tokens, transformer_kwargs=ref_kw)

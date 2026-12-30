@@ -22,9 +22,36 @@ class StandIn(nn.Module):
         return self.net(obs)
 
 
+class GraphedPolicy:
+    """Records the policy's GPU work for a single observation once, then replays it with one launch.
+
+    One action takes about 2,800 small GPU operations, which the CPU otherwise launches one by one. A graph
+    has fixed input sizes, so other batch sizes run normally. Not thread-safe: calls share buffers.
+    """
+
+    @torch.inference_mode()
+    def __init__(self, module, obs_dim: int, num_tokens: int, device: str):
+        self.module = module
+        self.obs = torch.zeros((1, obs_dim), device=device)
+        self.noise = torch.zeros((1, num_tokens), device=device)
+        self.graph = torch.cuda.CUDAGraph()
+        with torch.jit.optimized_execution(False):
+            module(self.obs, self.noise)  # one-time setup must not be recorded
+            with torch.cuda.graph(self.graph):
+                self.action = module(self.obs, self.noise)
+
+    def __call__(self, obs, noise):
+        if len(obs) != 1:
+            return self.module(obs, noise)
+        self.obs.copy_(obs)
+        self.noise.copy_(noise)
+        self.graph.replay()
+        return self.action.clone()
+
+
 @dataclass
 class Policy:
-    module: nn.Module
+    module: nn.Module | GraphedPolicy
     name: str
     version: str
     obs_dim: int
@@ -50,5 +77,7 @@ def load_policy(folder: str | None = None, device: str | None = None) -> Policy:
         return Policy(StandIn().eval().to(device), "stand-in", "untrained", OBS_DIM, ACTION_DIM, NUM_TOKENS, device)
     manifest = json.loads((Path(folder) / "manifest.json").read_text())
     module = torch.jit.load(str(Path(folder) / "policy.pt"), map_location=device).eval()
+    if torch.device(device).type == "cuda":
+        module = GraphedPolicy(module, manifest["obs_dim"], manifest["num_tokens"], device)
     return Policy(module, manifest["policy_name"], manifest["checkpoint_sha256"][:12], manifest["obs_dim"],
                   manifest["action_dim"], manifest["num_tokens"], device)
