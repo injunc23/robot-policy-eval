@@ -1,4 +1,4 @@
-# Robot policy evaluation and serving
+# Robot policy evaluation and serving for Forest Relay game
 
 Evaluation and inference tooling for a humanoid locomotion policy. The policy has 202.7M parameters and walks a simulated character to a target over flat ground, fallen logs and a footbridge. It comes from Forest Relay, which fine-tunes NVIDIA's SOMA23 GPC motion prior in Isaac Lab.
 
