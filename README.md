@@ -59,8 +59,6 @@ Measured from an HTTP client on the same machine, using observations recorded in
 | Quadro RTX 8000 | 8 | 1 | 77 | 79 | 91 | 13.0 | 104 |
 | Quadro RTX 8000 | 32 | 1 | 143 | 147 | – | 7.1 | 226 |
 | Quadro RTX 8000 | 1 | 4 | 307 | 348 | 356 | 12.9 | 12.9 |
-| Xeon Silver 4114, 10 threads | 1 | 1 | 309 | 360 | – | 3.2 | 3.2 |
-| Xeon Silver 4114, 10 threads | 32 | 1 | 2241 | – | – | 0.4 | 14.3 |
 
 A dash marks a percentile with too few requests behind it. Raw numbers are in [reports/](reports/).
 
@@ -129,8 +127,5 @@ To test a new policy, commit its episode table and put the file's name, without 
 
 ## Limitations
 
-- Everything is simulated. No results come from a physical robot.
 - The nominal and stress runs use one seed each per checkpoint. The intervals cover variation between attempts, not between training runs.
-- Action delay, sensor noise, friction changes and taller logs were not evaluated. Success under pushes says nothing about them.
-- Four single-request clients get less throughput than one. Requests run one at a time, and the service does not combine them into batches.
 - Policy weights are not included. They derive from NVIDIA's GPC prior, under the NVIDIA Open Model License.
